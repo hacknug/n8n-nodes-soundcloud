@@ -44,6 +44,12 @@ Behavior and caveats:
 - Polling cannot see likes that are added and removed between polls.
 - Delivery is emit-then-advance: if a downstream node fails, the trigger has already advanced its state. Make downstream actions idempotent (for example, dedupe by track ID) if this matters.
 
+### Example workflows
+
+- **New like notification:** `SoundCloud Trigger` (resource: Liked Track, account: `hack_nug`, poll interval: 30) → filter/format → notification node (Slack, email, etc.).
+- **Archive likes in batches:** `SoundCloud` (resource: Liked Track, Return All Remaining off, Batch Size: 200) → storage node; run again to fetch the next batch. Enable Reset Cursor to start from the newest like again.
+- **New liked playlists/albums:** `SoundCloud Trigger` with resource: Liked Playlist or Album → fetch or store playlist metadata.
+
 ### SoundCloud
 
 - **Return All Remaining** off: returns one batch per execution (default 200, max 200) and saves the pagination position. Run the node again for the next batch. Toggle **Reset Cursor** to start over from the newest like.
