@@ -186,9 +186,11 @@ test('official app mode fetches and caches a client-credentials token', async ()
 		if (opts.url === 'https://secure.soundcloud.com/oauth/token') {
 			tokenCalls++;
 			assert.equal(opts.method, 'POST');
-			assert.match(opts.body, /grant_type=client_credentials/);
-			assert.match(opts.body, /client_id=cid/);
-			assert.match(opts.body, /client_secret=csecret/);
+			assert.equal(
+				opts.headers.Authorization,
+				`Basic ${Buffer.from('cid:csecret').toString('base64')}`,
+			);
+			assert.equal(opts.body, 'grant_type=client_credentials');
 			return full(200, { access_token: 'official-token', expires_in: 3600 });
 		}
 		likesCalls++;

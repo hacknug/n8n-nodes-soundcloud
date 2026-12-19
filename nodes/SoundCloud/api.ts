@@ -235,11 +235,10 @@ async function getOfficialToken(
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/x-www-form-urlencoded',
+				Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
 			},
 			body: new URLSearchParams({
 				grant_type: 'client_credentials',
-				client_id: clientId,
-				client_secret: clientSecret,
 			}).toString(),
 		});
 		const body = parseJsonBody(response.body);
