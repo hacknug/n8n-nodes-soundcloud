@@ -76,7 +76,6 @@ export class SoundCloud implements INodeType {
 			{
 				name: 'soundCloudApi',
 				required: true,
-				testedBy: 'SoundCloud',
 			},
 		],
 		properties: [

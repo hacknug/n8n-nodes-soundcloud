@@ -61,7 +61,6 @@ export class SoundCloudTrigger implements INodeType {
 			{
 				name: 'soundCloudApi',
 				required: true,
-				testedBy: 'SoundCloud Trigger',
 			},
 		],
 		properties: [

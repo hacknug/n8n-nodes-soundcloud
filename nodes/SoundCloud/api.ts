@@ -217,7 +217,7 @@ function requireAppCredentials(credentials: SoundCloudCredentials): {
 	return { clientId: credentials.clientId, clientSecret: credentials.clientSecret };
 }
 
-async function getOfficialToken(
+export async function getOfficialToken(
 	request: HttpRequest,
 	credentials: SoundCloudCredentials,
 ): Promise<string> {
@@ -274,7 +274,7 @@ function forgetWebClientId(): void {
 	webClientCache = undefined;
 }
 
-async function getWebClientId(request: HttpRequest): Promise<string> {
+export async function getWebClientId(request: HttpRequest): Promise<string> {
 	if (webClientCache && Date.now() - webClientCache.fetchedAt < WEB_CLIENT_TTL_MS) {
 		return webClientCache.id;
 	}

@@ -1,16 +1,15 @@
 import type {
+	IAuthenticate,
 	ICredentialDataDecryptedObject,
-	ICredentialTestFunction,
-	ICredentialTestFunctions,
-	ICredentialsDecrypted,
+	ICredentialTestRequest,
 	ICredentialType,
+	IHttpRequestHelper,
 	Icon,
-	INodeCredentialTestResult,
 	INodeProperties,
 } from 'n8n-workflow';
 
 import type { HttpRequest } from '../nodes/SoundCloud/api';
-import { readCredentials, resolveUserId } from '../nodes/SoundCloud/api';
+import { getOfficialToken, getWebClientId, readCredentials } from '../nodes/SoundCloud/api';
 
 export class SoundCloudApi implements ICredentialType {
 	name = 'soundCloudApi';
@@ -25,6 +24,16 @@ export class SoundCloudApi implements ICredentialType {
 	documentationUrl = 'https://github.com/hacknug/n8n-nodes-soundcloud#credentials';
 
 	properties: INodeProperties[] = [
+		{
+			displayName: 'Session Token',
+			name: 'sessionToken',
+			type: 'hidden',
+			typeOptions: {
+				expirable: true,
+				password: true,
+			},
+			default: '',
+		},
 		{
 			displayName: 'Authentication',
 			name: 'authMode',
@@ -75,44 +84,47 @@ export class SoundCloudApi implements ICredentialType {
 		},
 	];
 
-	test: ICredentialTestFunction = async function (
-		this: ICredentialTestFunctions,
-		credential: ICredentialsDecrypted<ICredentialDataDecryptedObject>,
-	): Promise<INodeCredentialTestResult> {
-		const credentials = readCredentials(credential.data);
-		const request: HttpRequest = async (options) => {
-			// ICredentialTestFunctions only exposes the legacy request helper (no httpRequest yet).
-			const { request: legacyRequest } = this.helpers as unknown as {
-				request: (options: Record<string, unknown>) => Promise<unknown>;
-			};
-			return legacyRequest({
-				method: options.method ?? 'GET',
-				uri: options.url,
-				headers: options.headers,
-				qs: options.qs,
-				body: options.body,
-				json: true,
-				resolveWithFullResponse: true,
-				simple: false,
-				followRedirect: !options.disableFollowRedirect,
-				timeout: options.timeout ?? 30_000,
-			});
-		};
+	async preAuthentication(
+		this: IHttpRequestHelper,
+		credentials: ICredentialDataDecryptedObject,
+	): Promise<ICredentialDataDecryptedObject> {
+		const auth = readCredentials(credentials);
+		const request: HttpRequest = (options) => this.helpers.httpRequest(options);
+		const sessionToken =
+			auth.authMode === 'app'
+				? await getOfficialToken(request, auth)
+				: await getWebClientId(request);
+		return { sessionToken };
+	}
 
-		try {
-			await resolveUserId(request, credentials, 'soundcloud');
-			return {
-				status: 'OK',
-				message:
-					credentials.authMode === 'app'
-						? 'SoundCloud app credentials are valid'
-						: 'SoundCloud web fallback is reachable',
+	authenticate: IAuthenticate = async (credentials, requestOptions) => {
+		const auth = readCredentials(credentials);
+		const sessionToken =
+			typeof credentials.sessionToken === 'string' ? credentials.sessionToken : '';
+		if (auth.authMode === 'app') {
+			requestOptions.headers = {
+				...requestOptions.headers,
+				Authorization: `OAuth ${sessionToken}`,
 			};
-		} catch (error) {
-			return {
-				status: 'Error',
-				message: error instanceof Error ? error.message : 'Could not connect to SoundCloud',
+		} else {
+			requestOptions.qs = {
+				...requestOptions.qs,
+				client_id: sessionToken,
 			};
 		}
+		return requestOptions;
+	};
+
+	test: ICredentialTestRequest = {
+		request: {
+			method: 'GET',
+			url: "={{ $credentials.authMode === 'app' ? 'https://api.soundcloud.com/resolve' : 'https://api-v2.soundcloud.com/resolve' }}",
+			qs: {
+				url: 'https://soundcloud.com/soundcloud',
+			},
+			headers: {
+				Accept: 'application/json',
+			},
+		},
 	};
 }
