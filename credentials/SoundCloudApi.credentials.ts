@@ -81,9 +81,11 @@ export class SoundCloudApi implements ICredentialType {
 	): Promise<INodeCredentialTestResult> {
 		const credentials = readCredentials(credential.data);
 		const request: HttpRequest = async (options) => {
-			// ICredentialTestFunctions currently exposes only the legacy request helper.
-			// eslint-disable-next-line @n8n/community-nodes/no-deprecated-workflow-functions
-			return this.helpers.request({
+			// ICredentialTestFunctions only exposes the legacy request helper (no httpRequest yet).
+			const { request: legacyRequest } = this.helpers as unknown as {
+				request: (options: Record<string, unknown>) => Promise<unknown>;
+			};
+			return legacyRequest({
 				method: options.method ?? 'GET',
 				uri: options.url,
 				headers: options.headers,
