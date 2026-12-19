@@ -27,6 +27,10 @@
 # changelog, commits, tags, and pushes. The tag push triggers this workflow,
 # which lints, builds, and runs `npm stage publish --provenance`.
 #
+# The same workflow also creates the GitHub Release for the pushed tag (using
+# the workflow's built-in GITHUB_TOKEN), so release-it does not need a local
+# GitHub token to create releases.
+#
 # After the workflow succeeds, approve the staged version with 2FA at:
 #   npmjs.com → Staged Packages → Approve
 # or from the command line:
@@ -44,15 +48,15 @@ on:
 
 jobs:
   publish:
-    name: Stage package on npm
+    name: Publish package
     runs-on: ubuntu-latest
 
     permissions:
       # Required to mint an OIDC token for npm provenance attestation and
       # trusted publishing.
       id-token: write
-      # Scoped down from the default (write) for least-privilege publishing.
-      contents: read
+      # Required to create the GitHub Release for the tag.
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -90,3 +94,36 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           # Required by this package's prepublishOnly hook (n8n-node prerelease).
           RELEASE_MODE: 'true'
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub release $TAG already exists"
+            exit 0
+          fi
+
+          python3 - "$TAG" > "$RUNNER_TEMP/release-notes.md" <<'PY'
+          import re
+          import sys
+
+          tag = sys.argv[1]
+          text = open('CHANGELOG.md', encoding='utf-8').read()
+          heading = re.search(
+              rf'^####\s+\[?{re.escape(tag)}\]?(?:\([^)]*\))?\s*$',
+              text,
+              re.M,
+          )
+          if not heading:
+              print(f'Release {tag}')
+          else:
+              rest = text[heading.start():]
+              after_heading = rest[len(heading.group(0)):]
+              next_heading = re.search(r'^####\s+', after_heading, re.M)
+              end = len(heading.group(0)) + (next_heading.start() if next_heading else len(rest))
+              print(rest[:end].strip())
+          PY
+
+          gh release create "$TAG" --title "Release $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
