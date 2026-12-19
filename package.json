@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-soundcloud",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "n8n nodes for polling public SoundCloud likes",
 	"license": "MIT",
 	"homepage": "https://github.com/hacknug/n8n-nodes-soundcloud#readme",
