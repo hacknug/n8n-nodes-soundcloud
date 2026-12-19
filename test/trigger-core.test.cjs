@@ -8,7 +8,6 @@ const BASE_OPTIONS = {
 	resource: 'track',
 	account: 'hack_nug',
 	pageSize: 50,
-	pollIntervalMinutes: 30,
 	includeBlocked: false,
 };
 
@@ -36,7 +35,6 @@ function like(id, likedAt, extra = {}) {
 function makeDeps(pagesByUrl, overrides = {}) {
 	const calls = [];
 	const deps = {
-		now: 0,
 		resolveUser: async () => 445857,
 		fetchPage: async ({ nextHref }) => {
 			calls.push(nextHref ?? 'first');
@@ -51,29 +49,25 @@ function makeDeps(pagesByUrl, overrides = {}) {
 	return { deps, calls };
 }
 
-test('baselines on the first poll and respects the poll interval', async () => {
+test('baselines on the first poll and detects likes on later polls', async () => {
 	const state = {};
 	const pages = {
 		first: { items: [like(3, '2026-01-03T00:00:00Z'), like(2, '2026-01-02T00:00:00Z')], nextHref: null },
 	};
 	const { deps, calls } = makeDeps(pages);
-	deps.now = 0;
 	assert.equal(await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps), null);
 	assert.equal(state.scInitialized, true);
 	assert.equal(calls.length, 1);
 
-	deps.now = 10 * 60_000;
-	assert.equal(await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps), null);
-	assert.equal(calls.length, 1, 'must not fetch inside the poll interval');
-
-	deps.now = 30 * 60_000;
-	pages.first = { items: [like(2, '2026-01-02T00:00:00Z'), like(3, '2026-01-03T00:00:00Z')], nextHref: null };
 	// Keep ordering newest-first like the API.
-	pages.first.items = [
-		like(4, '2026-01-04T00:00:00Z'),
-		like(3, '2026-01-03T00:00:00Z'),
-		like(2, '2026-01-02T00:00:00Z'),
-	];
+	pages.first = {
+		items: [
+			like(4, '2026-01-04T00:00:00Z'),
+			like(3, '2026-01-03T00:00:00Z'),
+			like(2, '2026-01-02T00:00:00Z'),
+		],
+		nextHref: null,
+	};
 	const emitted = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps);
 	assert.equal(calls.length, 2);
 	assert.deepEqual(emitted.map((x) => x.id), [4]);
@@ -85,7 +79,6 @@ test('emits new likes oldest-first and drains pending across polls', async () =>
 		first: { items: [like(10, '2026-01-10T00:00:00Z')], nextHref: null },
 	};
 	const { deps, calls } = makeDeps(pages);
-	deps.now = 0;
 	await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps);
 
 	// Three new likes, batch size 2: oldest two emitted now, newest next poll.
@@ -98,12 +91,10 @@ test('emits new likes oldest-first and drains pending across polls', async () =>
 		],
 		nextHref: null,
 	};
-	deps.now = 30 * 60_000;
 	const first = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps);
 	assert.deepEqual(first.map((x) => x.id), [13, 14]);
 	assert.equal(calls.length, 2);
 
-	deps.now = 60 * 60_000;
 	const second = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps);
 	assert.deepEqual(second.map((x) => x.id), [15]);
 	assert.equal(calls.length, 2, 'draining pending should not hit the API');
@@ -121,7 +112,6 @@ test('survives an unliked anchor by overlapping on another known ID', async () =
 		},
 	};
 	const { deps } = makeDeps(pages);
-	deps.now = 0;
 	await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps);
 
 	// 10 was unliked; 9 is now only on page 3.
@@ -142,7 +132,6 @@ test('survives an unliked anchor by overlapping on another known ID', async () =
 	pages['page2'] = { items: [like(11, '2026-01-11T00:00:00Z')], nextHref: 'page3' };
 	pages['page3'] = { items: [like(9, '2026-01-09T00:00:00Z')], nextHref: null };
 
-	deps.now = 30 * 60_000;
 	const emitted = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps);
 	assert.deepEqual(emitted.map((x) => x.id), [11, 12]);
 });
@@ -153,7 +142,6 @@ test('uses liked_at watermark when no known ID remains', async () => {
 		first: { items: [like(10, '2026-01-10T00:00:00Z')], nextHref: null },
 	};
 	const { deps } = makeDeps(pages);
-	deps.now = 0;
 	await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 2 }, deps);
 
 	// 10 is gone and 9 is older than the watermark.
@@ -165,7 +153,6 @@ test('uses liked_at watermark when no known ID remains', async () => {
 		],
 		nextHref: null,
 	};
-	deps.now = 30 * 60_000;
 	const emitted = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 5 }, deps);
 	assert.deepEqual(emitted.map((x) => x.id), [11, 12]);
 });
@@ -176,7 +163,6 @@ test('partial scans resume on the next poll without emitting until anchored', as
 		first: { items: [like(10, '2026-01-10T00:00:00Z')], nextHref: null },
 	};
 	const { deps } = makeDeps(pages);
-	deps.now = 0;
 	await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 1 }, deps);
 
 	// Six pages of one item each; the scan takes 5 pages per poll, so the
@@ -188,16 +174,13 @@ test('partial scans resume on the next poll without emitting until anchored', as
 	pages['p5'] = { items: [like(11, '2026-01-11T00:00:00Z')], nextHref: 'p6' };
 	pages['p6'] = { items: [like(10, '2026-01-10T00:00:00Z')], nextHref: null };
 
-	deps.now = 30 * 60_000;
 	const first = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 1 }, deps);
 	assert.equal(first, null, 'incomplete scan must not emit');
 	assert.ok(state.scScan, 'scan state should be persisted');
 
-	deps.now = 60 * 60_000;
 	const second = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 1 }, deps);
 	assert.deepEqual(second.map((x) => x.id), [11]);
 
-	deps.now = 90 * 60_000;
 	assert.deepEqual(
 		(await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 1 }, deps)).map((x) => x.id),
 		[12],
@@ -216,7 +199,6 @@ test('respects includeBlocked and resets state when the scope changes', async ()
 		},
 	};
 	const { deps } = makeDeps(pages);
-	deps.now = 0;
 	await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 5 }, deps);
 
 	pages.first = {
@@ -226,13 +208,11 @@ test('respects includeBlocked and resets state when the scope changes', async ()
 		],
 		nextHref: null,
 	};
-	deps.now = 30 * 60_000;
 	const hidden = await runTriggerPoll(state, { ...BASE_OPTIONS, pageSize: 5 }, deps);
 	assert.deepEqual(hidden, []);
 
 	// Changing the resource resets the baseline; the first poll returns null.
 	pages.first = { items: [like(40, '2026-02-01T00:00:00Z')], nextHref: null };
-	deps.now = 60 * 60_000;
 	const afterReset = await runTriggerPoll(
 		state,
 		{ ...BASE_OPTIONS, resource: 'playlist', pageSize: 5 },

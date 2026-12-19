@@ -49,7 +49,8 @@ export class SoundCloudTrigger implements INodeType {
 		group: ['trigger'],
 		version: [1],
 		subtitle: '={{$parameter["resource"]}}',
-		description: 'Starts a workflow when a SoundCloud profile likes a new track, playlist or station',
+		description:
+			'Starts a workflow when a SoundCloud profile likes a new track, playlist or station. Set Poll Times to every 30 minutes or less often to respect SoundCloud API rate limits.',
 		defaults: {
 			name: 'SoundCloud Trigger',
 		},
@@ -89,19 +90,6 @@ export class SoundCloudTrigger implements INodeType {
 					"Maximum number of likes to emit per poll and request. SoundCloud's default page size is 50; its maximum is 200.",
 			},
 			{
-				displayName: 'Poll Interval (Minutes)',
-				name: 'pollIntervalMinutes',
-				type: 'number',
-				default: 30,
-				required: true,
-				typeOptions: {
-					minValue: 1,
-					maxValue: 10080,
-				},
-				description:
-					"How often to check for new likes. SoundCloud's official API allows 500 likes requests per 24 hours per app (shared with backfills); 30 minutes is about 48 requests/day. The node skips API calls until this interval has passed.",
-			},
-			{
 				displayName: 'Include Blocked',
 				name: 'includeBlocked',
 				type: 'boolean',
@@ -118,7 +106,6 @@ export class SoundCloudTrigger implements INodeType {
 			const resource = this.getNodeParameter('resource') as LikeResource;
 			const account = this.getNodeParameter('account') as string;
 			const pageSize = this.getNodeParameter('pageSize') as number;
-			const pollIntervalMinutes = this.getNodeParameter('pollIntervalMinutes') as number;
 			const includeBlocked = this.getNodeParameter('includeBlocked') as boolean;
 			const request: HttpRequest = (options) => this.helpers.httpRequest(options);
 			const resolveUser = (identifier: string) => resolveUserId(request, credentials, identifier);
@@ -151,10 +138,9 @@ export class SoundCloudTrigger implements INodeType {
 					resource,
 					account,
 					pageSize,
-					pollIntervalMinutes,
 					includeBlocked,
 				},
-				{ now: Date.now(), resolveUser, fetchPage },
+				{ resolveUser, fetchPage },
 			);
 			if (!items || items.length === 0) return null;
 			return [items.map((item) => ({ json: item as unknown as IDataObject }))];

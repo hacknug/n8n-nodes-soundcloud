@@ -46,7 +46,6 @@ test('node descriptions expose the expected parameters and credential flags', ()
 	assert.equal(trigger.polling, true);
 	assert.ok(trigger.properties.some((p) => p.name === 'account'));
 	assert.ok(trigger.properties.some((p) => p.name === 'pageSize' && p.default === 50));
-	assert.ok(trigger.properties.some((p) => p.name === 'pollIntervalMinutes' && p.default === 30));
 	assert.ok(action.properties.some((p) => p.name === 'batchSize' && p.default === 200));
 	assert.ok(action.properties.some((p) => p.name === 'resetCursor'));
 	assert.equal(trigger.credentials[0].name, 'soundCloudApi');
@@ -89,7 +88,6 @@ test('SoundCloud Trigger manual test returns a sample without changing state', a
 		resource: 'track',
 		account: 'hack_nug',
 		pageSize: 50,
-		pollIntervalMinutes: 30,
 		includeBlocked: false,
 	};
 	const context = {

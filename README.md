@@ -33,7 +33,7 @@ Known limits of the app mode:
 
 1. Add your credential, set **Account** to a profile slug (e.g. `hack_nug`) or numeric user ID (e.g. `445857`).
 2. Choose **Resource**: liked tracks, liked playlists/albums, or liked system playlists (stations; app credentials required).
-3. Configure **Poll Interval** (default 30 minutes), **Batch Size** (default 50, max 200) and optionally **Include Blocked**.
+3. Set n8n's **Poll Times** schedule (use every 30 minutes for real use; n8n defaults to Every Minute, which can exhaust SoundCloud's 500 likes requests/24h app quota), **Batch Size** (default 50, max 200) and optionally **Include Blocked**.
 
 Behavior and caveats:
 
@@ -46,7 +46,7 @@ Behavior and caveats:
 
 ### Example workflows
 
-- **New like notification:** `SoundCloud Trigger` (resource: Liked Track, account: `hack_nug`, poll interval: 30) → filter/format → notification node (Slack, email, etc.).
+- **New like notification:** `SoundCloud Trigger` (resource: Liked Track, account: `hack_nug`, Poll Times: every 30 minutes) → filter/format → notification node (Slack, email, etc.).
 - **Archive likes in batches:** `SoundCloud` (resource: Liked Track, Return All Remaining off, Batch Size: 200) → storage node; run again to fetch the next batch. Enable Reset Cursor to start from the newest like again.
 - **New liked playlists/albums:** `SoundCloud Trigger` with resource: Liked Playlist or Album → fetch or store playlist metadata.
 

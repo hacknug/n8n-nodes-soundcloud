@@ -12,12 +12,10 @@ export interface TriggerOptions {
 	resource: LikeResource;
 	account: string;
 	pageSize: number;
-	pollIntervalMinutes: number;
 	includeBlocked: boolean;
 }
 
 export interface TriggerDeps {
-	now: number;
 	resolveUser(account: string): Promise<number>;
 	fetchPage(args: {
 		userId: number;
@@ -35,7 +33,6 @@ interface TriggerState {
 	scopeKey?: string;
 	initialized?: boolean;
 	userId?: number;
-	lastPollAt?: number;
 	known?: string[];
 	watermarkLikedAt?: string | null;
 	scan?: PendingScan;
@@ -46,7 +43,6 @@ const STATE_KEYS = [
 	'scScopeKey',
 	'scInitialized',
 	'scUserId',
-	'scLastPollAt',
 	'scKnown',
 	'scWatermarkLikedAt',
 	'scScan',
@@ -65,7 +61,6 @@ function loadState(state: IDataObject): TriggerState {
 		scopeKey: typeof s.scScopeKey === 'string' ? s.scScopeKey : undefined,
 		initialized: s.scInitialized === true,
 		userId: typeof s.scUserId === 'number' ? s.scUserId : undefined,
-		lastPollAt: typeof s.scLastPollAt === 'number' ? s.scLastPollAt : undefined,
 		known: Array.isArray(s.scKnown) ? s.scKnown.map(String) : [],
 		watermarkLikedAt: typeof s.scWatermarkLikedAt === 'string' ? s.scWatermarkLikedAt : null,
 		scan:
@@ -80,7 +75,6 @@ function storeState(state: IDataObject, s: TriggerState): void {
 	state.scScopeKey = s.scopeKey;
 	state.scInitialized = s.initialized === true;
 	if (s.userId !== undefined) state.scUserId = s.userId;
-	if (s.lastPollAt !== undefined) state.scLastPollAt = s.lastPollAt;
 	state.scKnown = s.known ?? [];
 	state.scWatermarkLikedAt = s.watermarkLikedAt ?? null;
 	if (s.scan) state.scScan = s.scan as unknown as IDataObject;
@@ -133,12 +127,6 @@ export async function runTriggerPoll(
 	const s = loadState(staticData);
 	s.scopeKey = scopeKey;
 
-	if (s.initialized) {
-		const intervalMs = Math.max(options.pollIntervalMinutes, 0) * 60_000;
-		if (s.lastPollAt !== undefined && deps.now - s.lastPollAt < intervalMs) return null;
-	}
-
-	s.lastPollAt = deps.now;
 	if (s.userId === undefined) {
 		s.userId = await deps.resolveUser(options.account);
 	}
@@ -152,7 +140,6 @@ export async function runTriggerPoll(
 		s.pending = [];
 		s.scan = undefined;
 		s.initialized = true;
-		s.lastPollAt = deps.now;
 		storeState(staticData, s);
 		return null;
 	}
