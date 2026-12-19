@@ -10,7 +10,7 @@ export class SoundCloudApi implements ICredentialType {
 		dark: 'file:soundcloud.dark.svg',
 	};
 
-	documentationUrl = 'https://github.com/nestorvera/n8n-nodes-soundcloud#credentials';
+	documentationUrl = 'https://github.com/hacknug/n8n-nodes-soundcloud#credentials';
 
 	properties: INodeProperties[] = [
 		{
