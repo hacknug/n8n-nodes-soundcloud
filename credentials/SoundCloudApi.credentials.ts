@@ -1,4 +1,16 @@
-import type { ICredentialType, Icon, INodeProperties } from 'n8n-workflow';
+import type {
+	ICredentialDataDecryptedObject,
+	ICredentialTestFunction,
+	ICredentialTestFunctions,
+	ICredentialsDecrypted,
+	ICredentialType,
+	Icon,
+	INodeCredentialTestResult,
+	INodeProperties,
+} from 'n8n-workflow';
+
+import type { HttpRequest } from '../nodes/SoundCloud/api';
+import { readCredentials, resolveUserId } from '../nodes/SoundCloud/api';
 
 export class SoundCloudApi implements ICredentialType {
 	name = 'soundCloudApi';
@@ -62,4 +74,43 @@ export class SoundCloudApi implements ICredentialType {
 			description: 'Client secret of your SoundCloud app',
 		},
 	];
+
+	test: ICredentialTestFunction = async function (
+		this: ICredentialTestFunctions,
+		credential: ICredentialsDecrypted<ICredentialDataDecryptedObject>,
+	): Promise<INodeCredentialTestResult> {
+		const credentials = readCredentials(credential.data);
+		const request: HttpRequest = async (options) => {
+			// ICredentialTestFunctions currently exposes only the legacy request helper.
+			// eslint-disable-next-line @n8n/community-nodes/no-deprecated-workflow-functions
+			return this.helpers.request({
+				method: options.method ?? 'GET',
+				uri: options.url,
+				headers: options.headers,
+				qs: options.qs,
+				body: options.body,
+				json: true,
+				resolveWithFullResponse: true,
+				simple: false,
+				followRedirect: !options.disableFollowRedirect,
+				timeout: options.timeout ?? 30_000,
+			});
+		};
+
+		try {
+			await resolveUserId(request, credentials, 'soundcloud');
+			return {
+				status: 'OK',
+				message:
+					credentials.authMode === 'app'
+						? 'SoundCloud app credentials are valid'
+						: 'SoundCloud web fallback is reachable',
+			};
+		} catch (error) {
+			return {
+				status: 'Error',
+				message: error instanceof Error ? error.message : 'Could not connect to SoundCloud',
+			};
+		}
+	};
 }
