@@ -2,6 +2,14 @@
 
 # n8n-nodes-soundcloud
 
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/version/n8n-nodes-soundcloud)](https://npmx.dev/package/n8n-nodes-soundcloud)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/size/n8n-nodes-soundcloud)](https://npmx.dev/package/n8n-nodes-soundcloud)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/dependencies/n8n-nodes-soundcloud)](https://npmx.dev/package/n8n-nodes-soundcloud)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/downloads-month/n8n-nodes-soundcloud)](https://npmx.dev/package/n8n-nodes-soundcloud)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/license/n8n-nodes-soundcloud)](https://npmx.dev/package/n8n-nodes-soundcloud)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/vulnerabilities/n8n-nodes-soundcloud)](https://npmx.dev/package/n8n-nodes-soundcloud)
+[![Open on npmx.dev](https://npmx.dev/api/registry/badge/deprecated/n8n-nodes-soundcloud)](https://npmx.dev/package/n8n-nodes-soundcloud)
+
 Community node package for n8n that reads publicly liked SoundCloud tracks, playlists/albums and system playlists (stations).
 
 ## Contents
